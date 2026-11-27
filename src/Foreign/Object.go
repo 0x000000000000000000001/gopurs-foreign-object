@@ -7,7 +7,7 @@ import (
 
 func _CopyST(m map[string]interface{}) func(interface{}) interface{} {
 	return func(_ interface{}) interface{} {
-		newMap := make(map[string]interface{})
+		newMap := make(map[string]interface{}, len(m))
 		for k, v := range m {
 			newMap[k] = v
 		}
@@ -22,7 +22,7 @@ func RunST(f func(interface{}) interface{}) interface{} {
 }
 
 func _FmapObject(m0 map[string]interface{}, f func(interface{}) interface{}) map[string]interface{} {
-	m := make(map[string]interface{})
+	m := make(map[string]interface{}, len(m0))
 	for k, v := range m0 {
 		m[k] = f(v)
 	}
@@ -30,7 +30,7 @@ func _FmapObject(m0 map[string]interface{}, f func(interface{}) interface{}) map
 }
 
 func _MapWithKey(m0 map[string]interface{}, f func(string) func(interface{}) interface{}) map[string]interface{} {
-	m := make(map[string]interface{})
+	m := make(map[string]interface{}, len(m0))
 	for k, v := range m0 {
 		m[k] = f(k)(v)
 	}
