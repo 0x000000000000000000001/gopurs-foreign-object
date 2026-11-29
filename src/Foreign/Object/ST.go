@@ -1,22 +1,26 @@
 package Data_Foreign_Object_ST
 
-func NewImpl(_ interface{}) interface{} {
-	return make(map[string]interface{})
+import r "gopurs/output/gopurs_runtime"
+
+func NewImpl(_ r.Value) r.Value {
+	return r.ObjectMap(make(map[string]r.Value))
 }
 
-func PeekImpl(just func(interface{}) interface{}, nothing interface{}, k string, m map[string]interface{}, _ interface{}) interface{} {
-	if val, ok := m[k]; ok {
+func PeekImpl(just func(r.Value) r.Value, nothing r.Value, k string, m r.Value, _ r.Value) r.Value {
+	if val, ok := r.ObjectLookup(m, k); ok {
 		return just(val)
 	}
 	return nothing
 }
 
-func Poke(k string, v interface{}, m map[string]interface{}, _ interface{}) interface{} {
-	m[k] = v
+func Poke(k string, v r.Value, m r.Value, _ r.Value) r.Value {
+	mp := r.AsObjectMap(m)
+	mp[k] = v
 	return m
 }
 
-func DeleteImpl(k string, m map[string]interface{}, _ interface{}) interface{} {
-	delete(m, k)
+func DeleteImpl(k string, m r.Value, _ r.Value) r.Value {
+	mp := r.AsObjectMap(m)
+	delete(mp, k)
 	return m
 }

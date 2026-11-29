@@ -1,60 +1,52 @@
 package Object
 
 import (
-	"sort"
-	"gopurs/output/gopurs_runtime"
+	r "gopurs/output/gopurs_runtime"
 )
 
-func _CopyST(m map[string]interface{}) func(interface{}) interface{} {
-	return func(_ interface{}) interface{} {
-		newMap := make(map[string]interface{}, len(m))
-		for k, v := range m {
-			newMap[k] = v
-		}
-		return newMap
+func _CopyST(m r.Value) func(r.Value) r.Value {
+	return func(_ r.Value) r.Value {
+		return r.ObjectCopy(m)
 	}
 }
 
-var Empty = map[string]interface{}{}
+var Empty = r.ObjectTableVal(nil)
 
-func RunST(f func(interface{}) interface{}) interface{} {
-	return f(nil)
+func RunST(f func(r.Value) r.Value) r.Value {
+	return f(r.Value{})
 }
 
-func _FmapObject(m0 map[string]interface{}, f func(interface{}) interface{}) map[string]interface{} {
-	m := make(map[string]interface{}, len(m0))
-	for k, v := range m0 {
-		m[k] = f(v)
+func _FmapObject(m0 r.Value, f func(r.Value) r.Value) r.Value {
+	src := r.AsObjectMap(m0)
+	dst := make(map[string]r.Value, len(src))
+	for k, v := range src {
+		dst[k] = f(v)
 	}
-	return m
+	return r.ObjectMap(dst)
 }
 
-func _MapWithKey(m0 map[string]interface{}, f func(string) func(interface{}) interface{}) map[string]interface{} {
-	m := make(map[string]interface{}, len(m0))
-	for k, v := range m0 {
-		m[k] = f(k)(v)
+func _MapWithKey(m0 r.Value, f func(string) func(r.Value) r.Value) r.Value {
+	src := r.AsObjectMap(m0)
+	dst := make(map[string]r.Value, len(src))
+	for k, v := range src {
+		dst[k] = f(k)(v)
 	}
-	return m
+	return r.ObjectMap(dst)
 }
 
-func _FoldM(bind func(interface{}) func(interface{}) interface{}) func(func(interface{}) func(string) func(interface{}) interface{}) func(interface{}) func(map[string]interface{}) interface{} {
-	return func(f func(interface{}) func(string) func(interface{}) interface{}) func(interface{}) func(map[string]interface{}) interface{} {
-		return func(mz interface{}) func(map[string]interface{}) interface{} {
-			return func(m map[string]interface{}) interface{} {
+func _FoldM(bind func(r.Value) func(func(r.Value) r.Value) r.Value) func(func(r.Value) func(string) func(r.Value) r.Value) func(r.Value) func(r.Value) r.Value {
+	return func(f func(r.Value) func(string) func(r.Value) r.Value) func(r.Value) func(r.Value) r.Value {
+		return func(mz r.Value) func(r.Value) r.Value {
+			return func(mVal r.Value) r.Value {
+				m := r.AsObjectMap(mVal)
 				acc := mz
-				g := func(k string) func(interface{}) interface{} {
-					return func(z interface{}) interface{} {
-						return f(z)(k)(m[k])
-					}
-				}
-				keys := make([]string, 0, len(m))
-				for k := range m {
-					keys = append(keys, k)
-				}
-				sort.Strings(keys)
-				
+				keys := r.ObjectSortedKeys(m)
 				for _, k := range keys {
-					acc = bind(acc)(g(k))
+					key := k
+					val := m[key]
+					acc = bind(acc)(func(z r.Value) r.Value {
+						return f(z)(key)(val)
+					})
 				}
 				return acc
 			}
@@ -62,29 +54,25 @@ func _FoldM(bind func(interface{}) func(interface{}) interface{}) func(func(inte
 	}
 }
 
-func _FoldSCObject(m map[string]interface{}, z interface{}, f func(interface{}) func(string) func(interface{}) interface{}, fromMaybe func(interface{}) func(interface{}) interface{}) interface{} {
+func _FoldSCObject(mVal r.Value, z r.Value, f func(r.Value) func(string) func(r.Value) r.Value, fromMaybe func(r.Value) func(r.Value) r.Value) r.Value {
+	m := r.AsObjectMap(mVal)
 	acc := z
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	
+	keys := r.ObjectSortedKeys(m)
+	sentinel := r.Any(nil)
 	for _, k := range keys {
-		v := m[k]
-		maybeR := f(acc)(k)(v)
-		r := fromMaybe(nil)(maybeR)
-		if r == nil {
+		maybeR := f(acc)(k)(m[k])
+		res := fromMaybe(sentinel)(maybeR)
+		if res.Type == r.TypeAny && res.UnsafePtr == nil {
 			return acc
-		} else {
-			acc = r
 		}
+		acc = res
 	}
 	return acc
 }
 
-func All(f func(string) func(interface{}) bool) func(map[string]interface{}) bool {
-	return func(m map[string]interface{}) bool {
+func All(f func(string) func(r.Value) bool) func(r.Value) bool {
+	return func(mVal r.Value) bool {
+		m := r.AsObjectMap(mVal)
 		for k, v := range m {
 			if !f(k)(v) {
 				return false
@@ -94,54 +82,41 @@ func All(f func(string) func(interface{}) bool) func(map[string]interface{}) boo
 	}
 }
 
-func Size(m map[string]interface{}) int64 {
-	return int64(len(m))
+func Size(m r.Value) int64 {
+	return r.ObjectSize(m)
 }
 
-func _Lookup(no interface{}, yes func(interface{}) interface{}, k string, m gopurs_runtime.Value) interface{} {
-	object, ok := gopurs_runtime.ReadJSONObjectValue(m)
-	if !ok { return no }
-	if val, ok := object.Lookup(k); ok {
+func _Lookup(no r.Value, yes func(r.Value) r.Value, k string, m r.Value) r.Value {
+	if val, ok := r.ObjectLookup(m, k); ok {
 		return yes(val)
 	}
 	return no
 }
 
-func _LookupST(no interface{}, yes func(interface{}) interface{}, k string, m map[string]interface{}) func(interface{}) interface{} {
-	return func(_ interface{}) interface{} {
-		if val, ok := m[k]; ok {
+func _LookupST(no r.Value, yes func(r.Value) r.Value, k string, m r.Value) func(r.Value) r.Value {
+	return func(_ r.Value) r.Value {
+		if val, ok := r.ObjectLookup(m, k); ok {
 			return yes(val)
 		}
 		return no
 	}
 }
 
-func ToArrayWithKey(f func(string) func(interface{}) interface{}) func(map[string]interface{}) []interface{} {
-	return func(m map[string]interface{}) []interface{} {
-		keys := make([]string, 0, len(m))
-		for k := range m {
-			keys = append(keys, k)
+func ToArrayWithKey(f func(string) func(r.Value) r.Value) func(r.Value) []r.Value {
+	return func(mVal r.Value) []r.Value {
+		m := r.AsObjectMap(mVal)
+		keys := r.ObjectSortedKeys(m)
+		out := make([]r.Value, len(keys))
+		for i, k := range keys {
+			out[i] = f(k)(m[k])
 		}
-		sort.Strings(keys)
-		
-		r := make([]interface{}, 0, len(m))
-		for _, k := range keys {
-			r = append(r, f(k)(m[k]))
-		}
-		return r
+		return out
 	}
 }
 
-func Keys(m map[string]interface{}) []interface{} {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
+func Keys(mVal r.Value) []string {
+	if mVal.Type == r.TypeObjectTable && mVal.UnsafePtr != nil {
+		return r.ObjectTableSortedKeys((*r.ObjectTable)(mVal.UnsafePtr))
 	}
-	sort.Strings(keys)
-	
-	r := make([]interface{}, len(keys))
-	for i, k := range keys {
-		r[i] = k
-	}
-	return r
+	return r.ObjectSortedKeys(r.AsObjectMap(mVal))
 }
