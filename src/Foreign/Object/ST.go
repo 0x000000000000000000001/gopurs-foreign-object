@@ -1,26 +1,26 @@
 package Data_Foreign_Object_ST
 
-import r "gopurs/output/gopurs_runtime"
+import "gopurs/output/gopurs_runtime"
 
-func NewImpl(_ r.Value) r.Value {
-	return r.ObjectMap(make(map[string]r.Value))
+func NewImpl(_ gopurs_runtime.Value) gopurs_runtime.Value {
+	return gopurs_runtime.ObjectMap(make(map[string]gopurs_runtime.Value))
 }
 
-func PeekImpl(just func(r.Value) r.Value, nothing r.Value, k string, m r.Value, _ r.Value) r.Value {
-	if val, ok := r.ObjectLookup(m, k); ok {
+func PeekImpl(just func(gopurs_runtime.Value) gopurs_runtime.Value, nothing gopurs_runtime.Value, k string, m gopurs_runtime.Value, _ gopurs_runtime.Value) gopurs_runtime.Value {
+	if val, ok := gopurs_runtime.ObjectLookup(m, k); ok {
 		return just(val)
 	}
 	return nothing
 }
 
-func Poke(k string, v r.Value, m r.Value, _ r.Value) r.Value {
-	mp := r.AsObjectMap(m)
+func Poke(k string, v gopurs_runtime.Value, m gopurs_runtime.Value, _ gopurs_runtime.Value) gopurs_runtime.Value {
+	mp := gopurs_runtime.AsObjectMap(m)
 	mp[k] = v
 	return m
 }
 
-func DeleteImpl(k string, m r.Value, _ r.Value) r.Value {
-	mp := r.AsObjectMap(m)
+func DeleteImpl(k string, m gopurs_runtime.Value, _ gopurs_runtime.Value) gopurs_runtime.Value {
+	mp := gopurs_runtime.AsObjectMap(m)
 	delete(mp, k)
 	return m
 }
